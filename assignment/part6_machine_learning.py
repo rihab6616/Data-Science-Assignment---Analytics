@@ -23,7 +23,7 @@ Run the tests:      pytest tests/test_part6_machine_learning.py -v
 """
 import numpy as np  # noqa: F401
 import pandas as pd  # noqa: F401
-from sklearn.linear_model import LogisticRegression  # noqa: F401
+from sklearn.linear_model import LinearRegression, LogisticRegression  # noqa: F401
 from sklearn.metrics import (  # noqa: F401
     accuracy_score,
     confusion_matrix,
@@ -63,8 +63,19 @@ def prepare_features(df):
     Return ``(X, y)`` where X has exactly the columns in FEATURE_COLUMNS
     (in that order) and y is the ``Survived`` Series.
     """
-    # TODO: implement
-    raise NotImplementedError
+    df = df.copy()
+    df["Age"] = df["Age"].fillna(df["Age"].median())
+
+    embarked_mode = df["Embarked"].mode()
+    if not embarked_mode.empty:
+        df["Embarked"] = df["Embarked"].fillna(embarked_mode.iloc[0])
+    df = pd.get_dummies(df, columns=["Embarked"], drop_first=True, dtype=int)
+
+    df["Sex"] = df["Sex"].map({"male": 0, "female": 1})
+    df["FamilySize"] = df["SibSp"] + df["Parch"] + 1
+    df["IsAlone"] = (df["FamilySize"] == 1).astype(int)
+
+    return df[FEATURE_COLUMNS], df["Survived"]
 
 
 def split_data(X, y, test_size=0.2, random_state=42):
@@ -72,8 +83,9 @@ def split_data(X, y, test_size=0.2, random_state=42):
 
     Return ``X_train, X_test, y_train, y_test``.
     """
-    # TODO: implement
-    raise NotImplementedError
+    return train_test_split(
+        X, y, test_size=test_size, random_state=random_state, stratify=y
+    )
 
 
 def scale_features(X_train, X_test):
@@ -84,8 +96,10 @@ def scale_features(X_train, X_test):
 
     Return ``X_train_scaled, X_test_scaled, scaler``.
     """
-    # TODO: implement
-    raise NotImplementedError
+    scaler = StandardScaler()
+    X_train_scaled = scaler.fit_transform(X_train)
+    X_test_scaled = scaler.transform(X_test)
+    return X_train_scaled, X_test_scaled, scaler
 
 
 def train_models(X_train, y_train):
@@ -97,8 +111,14 @@ def train_models(X_train, y_train):
 
     Every model must be fitted.
     """
-    # TODO: implement
-    raise NotImplementedError
+    models = {
+        "logistic_regression": LogisticRegression(max_iter=1000),
+        "knn": KNeighborsClassifier(n_neighbors=5),
+        "decision_tree": DecisionTreeClassifier(max_depth=4, random_state=42),
+    }
+    for model in models.values():
+        model.fit(X_train, y_train)
+    return models
 
 
 def evaluate_classifier(model, X_test, y_test):
@@ -107,23 +127,38 @@ def evaluate_classifier(model, X_test, y_test):
         accuracy, precision, recall, f1   — floats rounded to 4 decimals
         confusion_matrix                  — a nested list [[TN, FP], [FN, TP]]
     """
-    # TODO: implement
-    raise NotImplementedError
+    preds = model.predict(X_test)
+    return {
+        "accuracy": round(float(accuracy_score(y_test, preds)), 4),
+        "precision": round(float(precision_score(y_test, preds)), 4),
+        "recall": round(float(recall_score(y_test, preds)), 4),
+        "f1": round(float(f1_score(y_test, preds)), 4),
+        "confusion_matrix": confusion_matrix(y_test, preds).tolist(),
+    }
 
 
 def compare_models(models, X_test, y_test):
     """Evaluate every model in ``models`` and return a DataFrame indexed by
     model name with columns accuracy, precision, recall, f1, sorted by f1
     descending."""
-    # TODO: implement
-    raise NotImplementedError
+    rows = {}
+    for name, model in models.items():
+        metrics = evaluate_classifier(model, X_test, y_test)
+        rows[name] = {
+            "accuracy": metrics["accuracy"],
+            "precision": metrics["precision"],
+            "recall": metrics["recall"],
+            "f1": metrics["f1"],
+        }
+    table = pd.DataFrame.from_dict(rows, orient="index")
+    return table.sort_values(by="f1", ascending=False)
 
 
 def cross_validated_accuracy(model, X, y, cv=5):
     """Return the MEAN accuracy from ``cross_val_score`` with ``cv`` folds,
     rounded to 4 decimals."""
-    # TODO: implement
-    raise NotImplementedError
+    scores = cross_val_score(model, X, y, cv=cv)
+    return round(float(scores.mean()), 4)
 
 
 def tree_depth_experiment(X_train, X_test, y_train, y_test, depths=(1, 2, 4, 8, 16)):
@@ -134,8 +169,15 @@ def tree_depth_experiment(X_train, X_test, y_train, y_test, depths=(1, 2, 4, 8, 
     ``test_accuracy``. (Watch how the gap between train and test accuracy
     grows as the tree gets deeper: that gap is overfitting.)
     """
-    # TODO: implement
-    raise NotImplementedError
+    rows = {}
+    for depth in depths:
+        tree = DecisionTreeClassifier(max_depth=depth, random_state=42)
+        tree.fit(X_train, y_train)
+        rows[depth] = {
+            "train_accuracy": float(accuracy_score(y_train, tree.predict(X_train))),
+            "test_accuracy": float(accuracy_score(y_test, tree.predict(X_test))),
+        }
+    return pd.DataFrame.from_dict(rows, orient="index")
 
 
 def regression_metrics(y_true, y_pred):
@@ -143,8 +185,13 @@ def regression_metrics(y_true, y_pred):
 
         mae, mse, rmse, r2
     """
-    # TODO: implement
-    raise NotImplementedError
+    mse = float(mean_squared_error(y_true, y_pred))
+    return {
+        "mae": round(float(mean_absolute_error(y_true, y_pred)), 4),
+        "mse": round(mse, 4),
+        "rmse": round(float(np.sqrt(mse)), 4),
+        "r2": round(float(r2_score(y_true, y_pred)), 4),
+    }
 
 
 def fit_fare_regression(df):
@@ -154,8 +201,15 @@ def fit_fare_regression(df):
     fit a ``LinearRegression`` and return ``(model, metrics)`` where metrics
     is ``regression_metrics`` on the TEST set.
     """
-    # TODO: implement (hint: from sklearn.linear_model import LinearRegression)
-    raise NotImplementedError
+    X = df[["Pclass"]]
+    y = df["Fare"]
+    X_train, X_test, y_train, y_test = train_test_split(
+        X, y, test_size=0.2, random_state=42
+    )
+    model = LinearRegression()
+    model.fit(X_train, y_train)
+    preds = model.predict(X_test)
+    return model, regression_metrics(y_test, preds)
 
 
 if __name__ == "__main__":
