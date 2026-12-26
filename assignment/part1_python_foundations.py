@@ -37,8 +37,10 @@ def load_inventory(path=INVENTORY_JSON):
     >>> data["store"]
     'Makola Gadgets'
     """
-    # TODO: implement
-    raise NotImplementedError
+    if not Path(path).exists():
+        raise FileNotFoundError(f"Can't find the file at {path}")
+    with open(path) as file:
+        return json.load(file)
 
 
 def safe_float(value, default=None):
@@ -54,8 +56,10 @@ def safe_float(value, default=None):
     >>> safe_float(None, default=0.0)
     0.0
     """
-    # TODO: implement
-    raise NotImplementedError
+    try:
+        return float(value)
+    except (ValueError, TypeError):
+        return default
 
 
 def average_rating(ratings):
@@ -68,8 +72,9 @@ def average_rating(ratings):
     >>> average_rating([]) is None
     True
     """
-    # TODO: implement
-    raise NotImplementedError
+    if len(ratings) == 0:
+        return None
+    return round(sum(ratings) / len(ratings), 2)
 
 
 def clean_products(products):
@@ -82,8 +87,21 @@ def clean_products(products):
     - ``stock``: int, or ``None`` if it cannot be converted
     - ``avg_rating``: result of ``average_rating(product["ratings"])``
     """
-    # TODO: implement
-    raise NotImplementedError
+    clean = []
+    for product in products:
+        try:
+            stock = int(product["stock"])
+        except (ValueError, TypeError):
+            stock = None
+        clean.append({
+            "sku": product["sku"],
+            "name": product["name"],
+            "category": product["category"],
+            "price": safe_float(product["price"]),
+            "avg_rating": average_rating(product["ratings"]),
+            "stock": stock,
+        })
+    return clean
 
 
 def inventory_value(products):
@@ -92,8 +110,11 @@ def inventory_value(products):
     ``products`` is a list of CLEANED products. Skip any product whose price
     or stock is ``None``. Round the result to 2 decimal places.
     """
-    # TODO: implement
-    raise NotImplementedError
+    total = 0
+    for product in products:
+        if product["price"] is not None and product["stock"] is not None:
+            total = total + product["price"] * product["stock"]
+    return round(total, 2)
 
 
 def products_by_category(products):
@@ -105,8 +126,15 @@ def products_by_category(products):
     ...                       {"name": "A", "category": "X"}])
     {'X': ['A', 'B']}
     """
-    # TODO: implement
-    raise NotImplementedError
+    groups = {}
+    for product in products:
+        category = product["category"]
+        if category not in groups:
+            groups[category] = []
+        groups[category].append(product["name"])
+    for category in groups:
+        groups[category].sort()
+    return groups
 
 
 def low_stock(products, threshold=10):
@@ -114,8 +142,11 @@ def low_stock(products, threshold=10):
 
     Products with ``stock`` of ``None`` are NOT low stock — they are unknown.
     """
-    # TODO: implement
-    raise NotImplementedError
+    low = []
+    for product in products:
+        if product["stock"] is not None and product["stock"] < threshold:
+            low.append(product["sku"])
+    return sorted(low)
 
 
 def write_summary_csv(products, path=OUTPUT_DIR / "inventory_summary.csv"):
@@ -126,8 +157,14 @@ def write_summary_csv(products, path=OUTPUT_DIR / "inventory_summary.csv"):
     - Create the parent folder if it does not exist.
     - Return the path as a ``pathlib.Path``.
     """
-    # TODO: implement
-    raise NotImplementedError
+    path = Path(path)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    fieldnames = ["sku", "name", "category", "price", "stock", "avg_rating"]
+    with open(path, "w", newline="") as file:
+        writer = csv.DictWriter(file, fieldnames=fieldnames)
+        writer.writeheader()
+        writer.writerows(products)
+    return path
 
 
 if __name__ == "__main__":
