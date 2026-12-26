@@ -22,6 +22,8 @@ Run your code:      python -m assignment.part5_eda_visualization
                     (charts are written to the outputs/ folder)
 Run the tests:      pytest tests/test_part5_eda_visualization.py -v
 """
+from pathlib import Path
+
 import matplotlib
 
 matplotlib.use("Agg")  # draw to files, not to a window (needed for CI)
@@ -35,8 +37,7 @@ from assignment.paths import OUTPUT_DIR, TITANIC_CSV  # noqa: E402
 
 def load_titanic(path=TITANIC_CSV):
     """Load the Titanic dataset into a DataFrame."""
-    # TODO: implement
-    raise NotImplementedError
+    return pd.read_csv(path)
 
 
 def survival_rate_by(df, column):
@@ -47,8 +48,7 @@ def survival_rate_by(df, column):
 
     Example: survival_rate_by(df, "Sex") -> female ~74.2, male ~18.89
     """
-    # TODO: implement
-    raise NotImplementedError
+    return (df.groupby(column)["Survived"].mean() * 100).round(2)
 
 
 def add_age_group(df):
@@ -60,14 +60,26 @@ def add_age_group(df):
 
     Passengers with missing Age get a missing AgeGroup.
     """
-    # TODO: implement
-    raise NotImplementedError
+    df = df.copy()
+    df["AgeGroup"] = pd.cut(
+        df["Age"],
+        bins=[0, 12, 18, 35, 60, 120],
+        labels=["Child", "Teen", "Young Adult", "Adult", "Senior"],
+    )
+    return df
 
 
 def plot_age_distribution(df, save_path=None):
     """Histogram of passenger Age (drop missing ages first), 30 bins."""
-    # TODO: implement
-    raise NotImplementedError
+    fig, ax = plt.subplots(figsize=(8, 5))
+    ax.hist(df["Age"].dropna(), bins=30)
+    ax.set_title("Age Distribution")
+    ax.set_xlabel("Age")
+    ax.set_ylabel("Number of passengers")
+    if save_path is not None:
+        Path(save_path).parent.mkdir(parents=True, exist_ok=True)
+        fig.savefig(save_path)
+    return fig
 
 
 def plot_survival_by_class(df, save_path=None):
@@ -75,14 +87,29 @@ def plot_survival_by_class(df, save_path=None):
 
     Bonus (not graded): add value labels on top of each bar.
     """
-    # TODO: implement
-    raise NotImplementedError
+    rates = survival_rate_by(df, "Pclass")
+    fig, ax = plt.subplots(figsize=(8, 5))
+    ax.bar(rates.index.astype(str), rates.values)
+    ax.set_title("Survival Rate by Passenger Class")
+    ax.set_xlabel("Passenger Class (Pclass)")
+    ax.set_ylabel("Survival Rate (%)")
+    if save_path is not None:
+        Path(save_path).parent.mkdir(parents=True, exist_ok=True)
+        fig.savefig(save_path)
+    return fig
 
 
 def plot_fare_by_class(df, save_path=None):
     """Seaborn box plot of Fare (y) for each Pclass (x)."""
-    # TODO: implement
-    raise NotImplementedError
+    fig, ax = plt.subplots(figsize=(8, 5))
+    sns.boxplot(data=df, x="Pclass", y="Fare", ax=ax)
+    ax.set_title("Fare Distribution by Passenger Class")
+    ax.set_xlabel("Passenger Class (Pclass)")
+    ax.set_ylabel("Fare")
+    if save_path is not None:
+        Path(save_path).parent.mkdir(parents=True, exist_ok=True)
+        fig.savefig(save_path)
+    return fig
 
 
 def plot_age_vs_fare(df, save_path=None):
@@ -90,8 +117,16 @@ def plot_age_vs_fare(df, save_path=None):
 
     Include a legend so the reader knows which colour means survived.
     """
-    # TODO: implement
-    raise NotImplementedError
+    fig, ax = plt.subplots(figsize=(8, 5))
+    sns.scatterplot(data=df, x="Age", y="Fare", hue="Survived", ax=ax)
+    ax.set_title("Age vs. Fare by Survival")
+    ax.set_xlabel("Age")
+    ax.set_ylabel("Fare")
+    ax.legend(title="Survived")
+    if save_path is not None:
+        Path(save_path).parent.mkdir(parents=True, exist_ok=True)
+        fig.savefig(save_path)
+    return fig
 
 
 def plot_correlation_heatmap(df, save_path=None):
@@ -101,8 +136,18 @@ def plot_correlation_heatmap(df, save_path=None):
     Note: a heatmap's axes have no x/y-label by default; set them anyway,
     e.g. "Feature".
     """
-    # TODO: implement
-    raise NotImplementedError
+    numeric_df = df.select_dtypes("number")
+    if "PassengerId" in numeric_df.columns:
+        numeric_df = numeric_df.drop(columns="PassengerId")
+    fig, ax = plt.subplots(figsize=(8, 5))
+    sns.heatmap(numeric_df.corr(), annot=True, ax=ax)
+    ax.set_title("Numeric Feature Correlations")
+    ax.set_xlabel("Feature")
+    ax.set_ylabel("Feature")
+    if save_path is not None:
+        Path(save_path).parent.mkdir(parents=True, exist_ok=True)
+        fig.savefig(save_path)
+    return fig
 
 
 def create_dashboard(df, save_path=OUTPUT_DIR / "eda_dashboard.png"):
@@ -116,8 +161,41 @@ def create_dashboard(df, save_path=OUTPUT_DIR / "eda_dashboard.png"):
     - Call ``fig.tight_layout()``.
     - Save to ``save_path`` (create the folder if needed) and return the Figure.
     """
-    # TODO: implement
-    raise NotImplementedError
+    fig, axes = plt.subplots(2, 2, figsize=(12, 10))
+
+    # Top-left: Age histogram
+    axes[0, 0].hist(df["Age"].dropna(), bins=30)
+    axes[0, 0].set_title("Age Distribution")
+    axes[0, 0].set_xlabel("Age")
+    axes[0, 0].set_ylabel("Count")
+
+    # Top-right: Survival rate by Sex
+    sex_rates = survival_rate_by(df, "Sex")
+    axes[0, 1].bar(sex_rates.index.astype(str), sex_rates.values)
+    axes[0, 1].set_title("Survival Rate by Sex")
+    axes[0, 1].set_xlabel("Sex")
+    axes[0, 1].set_ylabel("Survival Rate (%)")
+
+    # Bottom-left: Survival rate by Pclass
+    class_rates = survival_rate_by(df, "Pclass")
+    axes[1, 0].bar(class_rates.index.astype(str), class_rates.values)
+    axes[1, 0].set_title("Survival Rate by Pclass")
+    axes[1, 0].set_xlabel("Pclass")
+    axes[1, 0].set_ylabel("Survival Rate (%)")
+
+    # Bottom-right: Fare boxplot by Pclass
+    sns.boxplot(data=df, x="Pclass", y="Fare", ax=axes[1, 1])
+    axes[1, 1].set_title("Fare by Pclass")
+    axes[1, 1].set_xlabel("Pclass")
+    axes[1, 1].set_ylabel("Fare")
+
+    fig.suptitle("Titanic Survival Overview")
+    fig.tight_layout()
+
+    save_path = Path(save_path)
+    save_path.parent.mkdir(parents=True, exist_ok=True)
+    fig.savefig(save_path)
+    return fig
 
 
 if __name__ == "__main__":
