@@ -27,8 +27,9 @@ def load_sales(path=SALES_CSV):
     a proper datetime column (hint: ``pd.to_datetime(..., dayfirst=True)``
     or ``format="%d/%m/%Y"``).
     """
-    # TODO: implement
-    raise NotImplementedError
+    df = pd.read_csv(path)
+    df["Date"] = pd.to_datetime(df["Date"], dayfirst=True)
+    return df
 
 
 def dataset_overview(df):
@@ -44,14 +45,18 @@ def dataset_overview(df):
     ``df.select_dtypes(include=["object", "string"])``. The datetime ``Date``
     column should appear in NEITHER list.
     """
-    # TODO: implement
-    raise NotImplementedError
+    return {
+        "rows": len(df),
+        "columns": len(df.columns),
+        "missing_total": int(df.isna().sum().sum()),
+        "numeric_columns": list(df.select_dtypes(include="number").columns),
+        "categorical_columns": list(df.select_dtypes(include=["object", "string"]).columns),
+    }
 
 
 def revenue_by_country(df):
     """Total Revenue per Country as a Series, sorted from highest to lowest."""
-    # TODO: implement
-    raise NotImplementedError
+    return df.groupby("Country")["Revenue"].sum().sort_values(ascending=False)
 
 
 def top_products_by_profit(df, n=5):
@@ -59,8 +64,7 @@ def top_products_by_profit(df, n=5):
 
     Result: a Series indexed by Product, sorted descending, length ``n``.
     """
-    # TODO: implement
-    raise NotImplementedError
+    return df.groupby("Product")["Profit"].sum().sort_values(ascending=False).head(n)
 
 
 def monthly_revenue(df, year):
@@ -70,8 +74,12 @@ def monthly_revenue(df, year):
     - Return a Series indexed by month NUMBER 1..12 (all 12 months present;
       fill months with no sales with 0).
     """
-    # TODO: implement
-    raise NotImplementedError
+    yearly = df[df["Date"].dt.year == year]
+    return (
+        yearly.groupby(yearly["Date"].dt.month)["Revenue"]
+        .sum()
+        .reindex(range(1, 13), fill_value=0)
+    )
 
 
 def category_summary(df):
@@ -84,8 +92,13 @@ def category_summary(df):
         margin   — profit / revenue * 100, rounded to 2 decimals
     sorted by ``revenue`` descending.
     """
-    # TODO: implement
-    raise NotImplementedError
+    summary = df.groupby("Product_Category").agg(
+        orders=("Revenue", "count"),
+        revenue=("Revenue", "sum"),
+        profit=("Profit", "sum"),
+    )
+    summary["margin"] = (summary["profit"] / summary["revenue"] * 100).round(2)
+    return summary.sort_values(by="revenue", ascending=False)
 
 
 def high_value_orders(df, min_revenue=2000, country=None):
@@ -94,8 +107,10 @@ def high_value_orders(df, min_revenue=2000, country=None):
     If ``country`` is given, also keep only orders from that country.
     Return the filtered DataFrame (keep the original index).
     """
-    # TODO: implement
-    raise NotImplementedError
+    result = df[df["Revenue"] >= min_revenue]
+    if country is not None:
+        result = result[result["Country"] == country]
+    return result
 
 
 def describe_column(series):
@@ -109,15 +124,34 @@ def describe_column(series):
       percentiles).
     - Every value must be a Python float rounded to 2 decimals.
     """
-    # TODO: implement
-    raise NotImplementedError
+    q1 = float(series.quantile(0.25))
+    q3 = float(series.quantile(0.75))
+    min_val = float(series.min())
+    max_val = float(series.max())
+    return {
+        "mean": round(float(series.mean()), 2),
+        "median": round(float(series.median()), 2),
+        "mode": round(float(series.mode()[0]), 2),
+        "std": round(float(series.std()), 2),
+        "variance": round(float(series.var()), 2),
+        "skew": round(float(series.skew()), 2),
+        "range": round(max_val - min_val, 2),
+        "q1": round(q1, 2),
+        "q3": round(q3, 2),
+        "iqr": round(q3 - q1, 2),
+    }
 
 
 def skew_direction(series):
     """Return "right-skewed" if skew > 0.5, "left-skewed" if skew < -0.5,
     otherwise "approximately symmetric"."""
-    # TODO: implement
-    raise NotImplementedError
+    s = float(series.skew())
+    if s > 0.5:
+        return "right-skewed"
+    elif s < -0.5:
+        return "left-skewed"
+    else:
+        return "approximately symmetric"
 
 
 if __name__ == "__main__":
